@@ -131,7 +131,7 @@ impl EditorState {
         let scene_editor = Arc::new(Mutex::new(scene_editor));
         let engine = Arc::new(Mutex::new(engine_opt));
         let scene = Arc::new(Mutex::new(scene));
-        let fyrox_root = Arc::new(Mutex::new(fyx_root));
+        let fyrox_root = Arc::new(Mutex::new(fyrox_root));
         let node_map = Arc::new(Mutex::new(node_map));
         let project_path = Arc::new(Mutex::new(project_path));
         let dirty = Arc::new(Mutex::new(dirty));
