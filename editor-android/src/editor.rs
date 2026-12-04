@@ -18,17 +18,21 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-//! Minimal scene editor for Android.
-//! - Scene node add/remove/rename/reparent/transform/visible
-//! - Undo/redo
-//! - Save/load JSON scene
+//! Minimal 2D scene editor for Android.
+//! - Camera 2D (orthographic)
+//! - Directional light
+//! - Sprite nodes (add/remove)
+//! - Scene editing: undo/redo, save/load
 
 use crate::input::handle_touch_event;
 use crate::project::{load_scene, save_scene};
 use crate::ui::{build_editor_ui, handle_ui_message, EditorUiHandles};
 use fyrox::{
     asset::{io::FsResourceIo, manager::ResourceManager},
-    core::pool::Handle,
+    core::{
+        algebra::{UnitQuaternion, Vector3},
+        pool::Handle,
+    },
     engine::{
         ApplicationLoopController, Engine, EngineInitParams, GraphicsContext, GraphicsContextParams,
         SerializationContext,
@@ -41,6 +45,10 @@ use fyrox::{
         UiNode, UserInterface,
     },
     scene::{
+        base::{Base, BaseBuilder},
+        camera::CameraBuilder,
+        dim2::sprite::SpriteBuilder,
+        light::directional::DirectionalLightBuilder,
         node::Node,
         Scene,
     },
@@ -125,6 +133,34 @@ impl EditorState {
         }
         node_map.insert(ROOT_ID, fyrox_root);
 
+        // Tạo camera 2D (orthographic)
+        let mut camera = CameraBuilder::new(BaseBuilder::new());
+        camera.set_z_near(0.1);
+        camera.set_z_far(1000.0);
+        // CameraBuilder không có method set_position, ta tạo node riêng
+        let mut camera_node = Node::new(camera);
+        camera_node.local_transform_mut().set_position(Vector3::new(0.0, 0.0, -5.0));
+        camera_node.local_transform_mut().set_rotation(UnitQuaternion::identity());
+        let camera_handle = scene.as_mut().unwrap().graph.add_node(camera_node);
+
+        // Tạo ánh sáng
+        let mut light = DirectionalLightBuilder::new(
+            fyrox::scene::light::base::BaseLightBuilder::new(BaseBuilder::new()),
+        );
+        light.set_intensity(1.0);
+        let mut light_node = Node::new(light);
+        light_node.local_transform_mut().set_position(Vector3::new(5.0, 10.0, 5.0));
+        light_node.local_transform_mut().set_rotation(UnitQuaternion::from_euler_angles(-0.5, 0.5, 0.0));
+        let _light_handle = scene.as_mut().unwrap().graph.add_node(light_node);
+
+        // Tạo sprite mẫu đầu tiên
+        let mut sprite = SpriteBuilder::new(BaseBuilder::new());
+        let mut sprite_node = Node::new(sprite);
+        sprite_node.local_transform_mut().set_position(Vector3::new(0.0, 0.0, 0.0));
+        let sample_handle = scene.as_mut().unwrap().graph.add_node(sprite_node);
+        scene.as_mut().unwrap().graph.link_nodes(sample_handle, fyrox_root);
+        node_map.insert(1, sample_handle);
+
         let mut project_path: Option<PathBuf> = None;
         let mut dirty = false;
         let mut graphics_initialized = false;
@@ -183,18 +219,6 @@ impl EditorState {
                 &mut selected_node,
             );
         });
-
-        self.scene_editor = scene_editor;
-        self.engine = engine;
-        self.scene = scene;
-        self.fyrox_root = fyrox_root;
-        self.node_map = node_map;
-        self.project_path = project_path;
-        self.ui_root = ui_handles.map(|h| h.root).unwrap_or_default();
-        self.ui_handles = ui_handles;
-        self.camera_handle = camera_handle;
-        self.dirty = dirty;
-        self.graphics_initialized = graphics_initialized;
     }
 
     pub fn add_node(&mut self, name: &str, parent_id: scene_core::NodeId) -> bool {
