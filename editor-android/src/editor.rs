@@ -18,20 +18,17 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-//! Minimal 2D scene editor for Android.
-//! - Camera 2D (orthographic)
-//! - Add/Remove sprite nodes
-//! - Touch to move selected node
+//! Minimal scene editor for Android.
+//! - Scene node add/remove/rename/reparent/transform/visible
+//! - Undo/redo
+//! - Save/load JSON scene
 
 use crate::input::handle_touch_event;
 use crate::project::{load_scene, save_scene};
 use crate::ui::{build_editor_ui, handle_ui_message, EditorUiHandles};
 use fyrox::{
     asset::{io::FsResourceIo, manager::ResourceManager},
-    core::{
-        algebra::{UnitQuaternion, Vector3},
-        pool::Handle,
-    },
+    core::pool::Handle,
     engine::{
         ApplicationLoopController, Engine, EngineInitParams, GraphicsContext, GraphicsContextParams,
         SerializationContext,
@@ -44,14 +41,9 @@ use fyrox::{
         UiNode, UserInterface,
     },
     scene::{
-        base::BaseBuilder,
-        camera::Camera,
-        dim2::sprite::Sprite,
-        light::directional::DirectionalLight,
         node::Node,
         Scene,
     },
-    graph::Base,
     window::WindowAttributes,
 };
 use scene_core::{SceneEditor, ROOT_ID};
@@ -133,31 +125,6 @@ impl EditorState {
         }
         node_map.insert(ROOT_ID, fyrox_root);
 
-        // Tạo camera 2D
-        let mut camera = Camera::new(BaseBuilder::new());
-        camera.set_z_near(0.1);
-        camera.set_z_far(1000.0);
-        let mut camera_node = Node::new(camera);
-        camera_node.local_transform_mut().set_position(Vector3::new(0.0, 0.0, -5.0));
-        camera_node.local_transform_mut().set_rotation(UnitQuaternion::identity());
-        let camera_handle = scene.as_mut().unwrap().graph.add_node(camera_node);
-
-        // Tạo ánh sáng
-        let mut light = DirectionalLight::new(Default::default());
-        light.set_intensity(1.0);
-        let mut light_node = Node::new(light);
-        light_node.local_transform_mut().set_position(Vector3::new(5.0, 10.0, 5.0));
-        light_node.local_transform_mut().set_rotation(UnitQuaternion::from_euler_angles(-0.5, 0.5, 0.0));
-        let _light_handle = scene.as_mut().unwrap().graph.add_node(light_node);
-
-        // Tạo sprite mẫu đầu tiên
-        let mut sprite = Sprite::new(BaseBuilder::new());
-        let mut sprite_node = Node::new(sprite);
-        sprite_node.local_transform_mut().set_position(Vector3::new(0.0, 0.0, 0.0));
-        let sample_handle = scene.as_mut().unwrap().graph.add_node(sprite_node);
-        scene.as_mut().unwrap().graph.link_nodes(sample_handle, fyrox_root);
-        node_map.insert(1, sample_handle);
-
         let mut project_path: Option<PathBuf> = None;
         let mut dirty = false;
         let mut graphics_initialized = false;
@@ -216,34 +183,22 @@ impl EditorState {
                 &mut selected_node,
             );
         });
+
+        self.scene_editor = scene_editor;
+        self.engine = engine;
+        self.scene = scene;
+        self.fyrox_root = fyrox_root;
+        self.node_map = node_map;
+        self.project_path = project_path;
+        self.ui_root = ui_handles.map(|h| h.root).unwrap_or_default();
+        self.ui_handles = ui_handles;
+        self.camera_handle = camera_handle;
+        self.dirty = dirty;
+        self.graphics_initialized = graphics_initialized;
     }
 
     pub fn add_node(&mut self, name: &str, parent_id: scene_core::NodeId) -> bool {
-        if !self.scene_editor.add_node(name, parent_id).is_some() {
-            return false;
-        }
-        let node_id = self
-            .scene_editor
-            .scene()
-            .nodes()
-            .last()
-            .map(|n| n.id)
-            .unwrap_or(0);
-        if let Some(scene) = self.scene.as_mut() {
-            let fyrox_parent = self
-                .node_map
-                .get(&parent_id)
-                .copied()
-                .unwrap_or(self.fyx_root);
-            let mut sprite = Sprite::new(BaseBuilder::new());
-            let mut sprite_node = Node::new(sprite);
-            sprite_node.local_transform_mut().set_position(Vector3::new(0.0, 0.0, 0.0));
-            let fyrox_handle = scene.graph.add_node(sprite_node);
-            scene.graph.link_nodes(fyx_handle, fyrox_parent);
-            self.node_map.insert(node_id, fyrox_handle);
-        }
-        self.dirty = true;
-        true
+        self.scene_editor.add_node(name, parent_id).is_some()
     }
 
     pub fn remove_node(&mut self, id: scene_core::NodeId) -> bool {
