@@ -1,0 +1,40 @@
+# Rust
+target/
+Cargo.lock
+*.rs.bak
+
+# Fyrox
+*.rgs
+*.log
+*.apk
+*.keystore
+
+# Editor
+.editor/
+*.suo
+*.ntvs_analysis
+*.njsproj
+*.sln
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+
+# Android
+local.properties
+*.iml
+.gradle/
+build/
+
+# Termux / local
+android-sdk/
+android-ndk/
