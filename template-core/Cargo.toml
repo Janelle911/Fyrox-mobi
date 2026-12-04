@@ -8,7 +8,6 @@ description = "Project template generator for Fyrox engine"
 keywords = ["fyrox", "game", "project"]
 categories = ["game-development"]
 include = ["/src/**/*", "/Cargo.toml", "/LICENSE", "/README.md", "engine.version", "editor.version", "scripts.version"]
-homepage = "https://fyrox.rs"
 repository = "https://github.com/FyroxEngine/Fyrox"
 readme = "README.md"
 rust-version = "1.87"

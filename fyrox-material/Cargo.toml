@@ -8,7 +8,6 @@ description = "Material and shader utilities for Fyrox Engine"
 keywords = ["graphics"]
 categories = ["game-development"]
 include = ["/src/**/*", "/Cargo.toml", "/LICENSE", "/README.md"]
-homepage = "https://fyrox.rs"
 documentation = "https://docs.rs/fyrox-material"
 repository = "https://github.com/FyroxEngine/Fyrox"
 rust-version = "1.87"

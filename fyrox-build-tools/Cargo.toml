@@ -7,7 +7,6 @@ description = "Build tools for Fyrox Engine"
 keywords = ["build"]
 categories = ["game-development"]
 include = ["/src/**/*", "/Cargo.toml", "/LICENSE", "/README.md"]
-homepage = "https://fyrox.rs"
 documentation = "https://docs.rs/fyrox-build-tools"
 repository = "https://github.com/FyroxEngine/Fyrox"
 rust-version = "1.87"

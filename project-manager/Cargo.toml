@@ -8,7 +8,6 @@ description = "Project manager for Fyrox engine"
 keywords = ["fyrox", "project", "manager"]
 categories = ["game-development"]
 include = ["/src/**/*", "/Cargo.toml", "/LICENSE", "/README.md", "/resources/**/*", "/pm.version"]
-homepage = "https://fyrox.rs"
 repository = "https://github.com/FyroxEngine/Fyrox"
 rust-version = "1.87"
 

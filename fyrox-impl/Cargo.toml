@@ -8,7 +8,6 @@ description = "Feature-rich, easy-to-use, 2D/3D game engine with a scene editor.
 keywords = ["sound", "game", "engine", "3d", "gui"]
 categories = ["game-engines", "graphics", "gui", "rendering", "wasm"]
 include = ["/src/**/*", "/Cargo.toml", "/LICENSE", "/README.md"]
-homepage = "https://fyrox.rs"
 documentation = "https://docs.rs/fyrox"
 repository = "https://github.com/FyroxEngine/Fyrox"
 readme = "README.md"

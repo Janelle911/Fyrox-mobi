@@ -8,7 +8,6 @@ description = "Command line interface for project template generator for Fyrox e
 keywords = ["fyrox", "game", "project"]
 categories = ["game-development"]
 include = ["/src/**/*", "/Cargo.toml", "/LICENSE", "/README.md"]
-homepage = "https://fyrox.rs"
 repository = "https://github.com/FyroxEngine/Fyrox"
 readme = "README.md"
 rust-version = "1.87"

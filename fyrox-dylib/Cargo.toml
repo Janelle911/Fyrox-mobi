@@ -8,7 +8,6 @@ description = "Dynamic library for Fyrox Game Engine"
 keywords = ["sound", "game", "engine", "3d", "gui"]
 categories = ["game-engines", "graphics", "gui", "rendering", "wasm"]
 include = ["/src/**/*", "/Cargo.toml", "/LICENSE", "/README.md"]
-homepage = "https://fyrox.rs"
 documentation = "https://docs.rs/fyrox-dylib"
 repository = "https://github.com/FyroxEngine/Fyrox"
 readme = "README.md"
