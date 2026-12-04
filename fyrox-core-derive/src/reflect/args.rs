@@ -34,6 +34,7 @@ pub type Fields = ast::Fields<FieldArgs>;
     supports(struct_any, enum_any),
     forward_attrs(doc)
 )]
+#[allow(clippy::redundant_field_names)]
 pub struct TypeArgs {
     pub ident: Ident,
     pub generics: Generics,

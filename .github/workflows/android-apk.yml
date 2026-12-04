@@ -37,6 +37,9 @@ jobs:
           ls $ANDROID_SDK_ROOT/platforms/android-33/android.jar
           ls $ANDROID_SDK_ROOT/build-tools/33.0.2/aapt
 
+      - name: Prepare Android assets directory
+        run: mkdir -p editor-android/assets
+
       - name: Build Android APK (aarch64)
         run: |
           cargo-apk apk build \
