@@ -9,8 +9,6 @@ members = [
     "fyrox-animation",
     "editor",
     "editor-standalone",
-    "editor-android",
-    "scene-core",
     "template-core",
     "template",
     "fyrox-graph",
