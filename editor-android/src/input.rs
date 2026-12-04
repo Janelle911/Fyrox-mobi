@@ -28,10 +28,7 @@ use fyrox::event::WindowEvent;
 /// Handle a touch-related window event and translate it into editor commands.
 ///
 /// Returns `true` if the event was consumed by the editor.
-pub fn handle_touch_event(
-    _editor: &mut EditorState,
-    _event: &WindowEvent,
-) -> bool {
+pub fn handle_touch_event(_editor: &mut EditorState, _event: &WindowEvent) -> bool {
     // TODO: implement hit-testing against the scene graph so that:
     // - single tap selects a node
     // - drag moves the selected node (transform)

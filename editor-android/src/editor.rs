@@ -26,25 +26,16 @@ use crate::project::{load_scene, save_scene};
 use crate::ui::{build_editor_ui, handle_ui_message, EditorUiHandles};
 use fyrox::{
     asset::{io::FsResourceIo, manager::ResourceManager},
-    core::{
-        algebra::Vector2,
-        pool::Handle,
-    },
+    core::{algebra::Vector2, pool::Handle},
     engine::{
-        ApplicationLoopController, Engine, EngineInitParams, GraphicsContext, GraphicsContextParams,
-        SerializationContext,
+        ApplicationLoopController, Engine, EngineInitParams, GraphicsContext,
+        GraphicsContextParams, SerializationContext,
     },
     event::{Event, WindowEvent},
-    event_loop::{ActiveEventLoop, EventLoop, ControlFlow},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     graph::SceneGraph,
-    gui::{
-        constructor::new_widget_constructor_container,
-        UiNode, UserInterface,
-    },
-    scene::{
-        node::Node,
-        Scene,
-    },
+    gui::{constructor::new_widget_constructor_container, UiNode, UserInterface},
+    scene::{node::Node, Scene},
     window::WindowAttributes,
 };
 use scene_core::{SceneEditor, ROOT_ID};
@@ -99,10 +90,7 @@ impl EditorState {
                 graphics_server_constructor: Default::default(),
                 named_objects: false,
             },
-            resource_manager: ResourceManager::new(
-                Arc::new(FsResourceIo),
-                task_pool.clone(),
-            ),
+            resource_manager: ResourceManager::new(Arc::new(FsResourceIo), task_pool.clone()),
             serialization_context,
             task_pool,
             widget_constructors: Arc::new(new_widget_constructor_container()),
@@ -232,7 +220,7 @@ fn handle_event(
     match event {
         Event::Resumed => {
             if let Some(engine) = engine.as_mut() {
-                if ! *graphics_initialized {
+                if !*graphics_initialized {
                     let _ = engine.initialize_graphics_context(event_loop);
                     *graphics_initialized = true;
                 }
@@ -285,7 +273,10 @@ fn handle_event(
 }
 
 /// Get subtree node IDs from scene-core (helper since subtree_ids is private).
-pub fn scene_core_subtree_ids(scene: &scene_core::MiniScene, root: scene_core::NodeId) -> Vec<scene_core::NodeId> {
+pub fn scene_core_subtree_ids(
+    scene: &scene_core::MiniScene,
+    root: scene_core::NodeId,
+) -> Vec<scene_core::NodeId> {
     let mut result = Vec::new();
     let mut stack = vec![root];
     while let Some(id) = stack.pop() {

@@ -64,14 +64,8 @@ impl Default for MiniScene {
 impl MiniScene {
     pub fn new() -> Self {
         let mut nodes = BTreeMap::new();
-        nodes.insert(
-            ROOT_ID,
-            MiniNode::new(ROOT_ID, "Root", None),
-        );
-        Self {
-            nodes,
-            next_id: 1,
-        }
+        nodes.insert(ROOT_ID, MiniNode::new(ROOT_ID, "Root", None));
+        Self { nodes, next_id: 1 }
     }
 
     pub fn root(&self) -> NodeId {
@@ -358,7 +352,8 @@ impl SceneEditor {
                 for id in ids.into_iter().rev() {
                     self.scene.nodes.remove(&id);
                 }
-                self.selection.retain(|id| self.scene.nodes.contains_key(id));
+                self.selection
+                    .retain(|id| self.scene.nodes.contains_key(id));
             }
             SceneCommand::Rename { id, new_name, .. } => {
                 if let Some(node) = self.scene.node_mut(*id) {
@@ -370,12 +365,16 @@ impl SceneEditor {
                     node.parent = *new_parent;
                 }
             }
-            SceneCommand::SetTransform { id, new_transform, .. } => {
+            SceneCommand::SetTransform {
+                id, new_transform, ..
+            } => {
                 if let Some(node) = self.scene.node_mut(*id) {
                     node.transform = *new_transform;
                 }
             }
-            SceneCommand::SetVisible { id, new_visible, .. } => {
+            SceneCommand::SetVisible {
+                id, new_visible, ..
+            } => {
                 if let Some(node) = self.scene.node_mut(*id) {
                     node.visible = *new_visible;
                 }
@@ -390,7 +389,8 @@ impl SceneEditor {
                 for id in ids.into_iter().rev() {
                     self.scene.nodes.remove(&id);
                 }
-                self.selection.retain(|id| self.scene.nodes.contains_key(id));
+                self.selection
+                    .retain(|id| self.scene.nodes.contains_key(id));
             }
             SceneCommand::RemoveSubtree { removed, .. } => {
                 for node in removed {
@@ -407,12 +407,16 @@ impl SceneEditor {
                     node.parent = *old_parent;
                 }
             }
-            SceneCommand::SetTransform { id, old_transform, .. } => {
+            SceneCommand::SetTransform {
+                id, old_transform, ..
+            } => {
                 if let Some(node) = self.scene.node_mut(*id) {
                     node.transform = *old_transform;
                 }
             }
-            SceneCommand::SetVisible { id, old_visible, .. } => {
+            SceneCommand::SetVisible {
+                id, old_visible, ..
+            } => {
                 if let Some(node) = self.scene.node_mut(*id) {
                     node.visible = *old_visible;
                 }
@@ -444,7 +448,10 @@ mod tests {
         assert_eq!(editor.scene().node(id).unwrap().transform, transform);
 
         assert!(editor.undo());
-        assert_eq!(editor.scene().node(id).unwrap().transform, Transform::default());
+        assert_eq!(
+            editor.scene().node(id).unwrap().transform,
+            Transform::default()
+        );
 
         assert!(editor.redo());
         assert_eq!(editor.scene().node(id).unwrap().transform, transform);

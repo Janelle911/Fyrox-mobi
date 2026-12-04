@@ -27,13 +27,9 @@
 
 use fyrox::core::pool::Handle;
 use fyrox::gui::{
-    button::ButtonBuilder,
-    button::ButtonMessage,
-    message::UiMessage,
-    stack_panel::StackPanelBuilder,
-    text::TextBuilder,
-    widget::WidgetBuilder,
-    BuildContext, Orientation, UiNode, UserInterface,
+    button::ButtonBuilder, button::ButtonMessage, message::UiMessage,
+    stack_panel::StackPanelBuilder, text::TextBuilder, widget::WidgetBuilder, BuildContext,
+    Orientation, UiNode, UserInterface,
 };
 use scene_core::ROOT_ID;
 
@@ -124,17 +120,14 @@ pub fn build_editor_ui(ui: &mut UserInterface) -> EditorUiHandles {
     .build(ctx);
 
     // --- Middle: scene tree placeholder ---
-    let tree_panel = StackPanelBuilder::new(
-        WidgetBuilder::new()
-            .with_name("TreePanel")
-            .with_child({
-                TextBuilder::new(WidgetBuilder::new().with_name("TreeTitle"))
-                    .with_text("Scene Tree")
-                    .build(ctx)
-            }),
-    )
-    .with_orientation(Orientation::Vertical)
-    .build(ctx);
+    let tree_panel =
+        StackPanelBuilder::new(WidgetBuilder::new().with_name("TreePanel").with_child({
+            TextBuilder::new(WidgetBuilder::new().with_name("TreeTitle"))
+                .with_text("Scene Tree")
+                .build(ctx)
+        }))
+        .with_orientation(Orientation::Vertical)
+        .build(ctx);
 
     // --- Bottom: inspector placeholder ---
     let inspector_panel = StackPanelBuilder::new(

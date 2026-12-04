@@ -71,8 +71,8 @@ pub fn save_scene(editor: &mut EditorState, path: &Path) -> Result<(), String> {
 /// Load a scene from `path`, replacing the current one.
 pub fn load_scene(editor: &mut EditorState, path: &Path) -> Result<(), String> {
     let json = std::fs::read_to_string(path).map_err(|e| format!("Failed to read scene: {e}"))?;
-    let data: SerializableScene = serde_json::from_str(&json)
-        .map_err(|e| format!("Failed to deserialize scene: {e}"))?;
+    let data: SerializableScene =
+        serde_json::from_str(&json).map_err(|e| format!("Failed to deserialize scene: {e}"))?;
 
     let mut scene_editor = scene_core::SceneEditor::new();
     for node in &data.nodes {
