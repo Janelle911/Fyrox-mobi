@@ -26,10 +26,7 @@ use crate::project::{load_scene, save_scene};
 use crate::ui::{build_editor_ui, handle_ui_message, EditorUiHandles};
 use fyrox::{
     asset::{io::FsResourceIo, manager::ResourceManager},
-    core::{
-        algebra::{UnitQuaternion, Vector3},
-        pool::Handle,
-    },
+    core::pool::Handle,
     engine::{
         ApplicationLoopController, Engine, EngineInitParams, GraphicsContext, GraphicsContextParams,
         SerializationContext,
@@ -42,13 +39,9 @@ use fyrox::{
         UiNode, UserInterface,
     },
     scene::{
-        base::BaseBuilder,
-        camera::Camera,
-        light::directional::DirectionalLight,
         node::Node,
         Scene,
     },
-    graph::Base,
     window::WindowAttributes,
 };
 use scene_core::{SceneEditor, ROOT_ID};
@@ -67,7 +60,6 @@ pub struct EditorState {
     pub ui_handles: Option<EditorUiHandles>,
     pub dirty: bool,
     pub graphics_initialized: bool,
-    pub camera_handle: Handle<Node>,
 }
 
 impl EditorState {
@@ -83,7 +75,6 @@ impl EditorState {
             ui_handles: None,
             dirty: false,
             graphics_initialized: false,
-            camera_handle: Handle::default(),
         }
     }
 
@@ -123,24 +114,12 @@ impl EditorState {
         let mut scene = Some(Scene::new());
         let mut fyrox_root: Handle<Node> = Handle::default();
         let mut node_map: HashMap<scene_core::NodeId, Handle<Node>> = HashMap::new();
+
+        // Scene::new() creates a root node automatically; get its handle
+        if let Some(s) = scene.as_mut() {
+            fyrox_root = s.graph.root();
+        }
         node_map.insert(ROOT_ID, fyrox_root);
-
-        // Tạo camera node
-        let mut camera = Camera::new(BaseBuilder::new());
-        camera.set_z_near(0.1);
-        camera.set_z_far(1000.0);
-        let mut camera_node = Node::new(camera);
-        camera_node.local_transform_mut().set_position(Vector3::new(0.0, 3.0, -5.0));
-        camera_node.local_transform_mut().set_rotation(UnitQuaternion::from_euler_angles(0.3, 0.0, 0.0));
-        let camera_handle = scene.as_mut().unwrap().graph.add_node(camera_node);
-
-        // Tạo ánh sáng
-        let mut light = DirectionalLight::new(Default::default());
-        light.set_intensity(1.0);
-        let mut light_node = Node::new(light);
-        light_node.local_transform_mut().set_position(Vector3::new(5.0, 10.0, 5.0));
-        light_node.local_transform_mut().set_rotation(UnitQuaternion::from_euler_angles(-0.5, 0.5, 0.0));
-        let _light_handle = scene.as_mut().unwrap().graph.add_node(light_node);
 
         let mut project_path: Option<PathBuf> = None;
         let mut dirty = false;
@@ -174,7 +153,6 @@ impl EditorState {
         self.project_path = project_path;
         self.ui_root = ui_handles.map(|h| h.root).unwrap_or_default();
         self.ui_handles = ui_handles;
-        self.camera_handle = camera_handle;
         self.dirty = dirty;
         self.graphics_initialized = graphics_initialized;
     }
