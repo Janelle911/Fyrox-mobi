@@ -47,7 +47,7 @@ use fyrox::{
 use scene_core::{SceneEditor, ROOT_ID};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 pub struct EditorState {
     pub scene_editor: SceneEditor,
@@ -78,7 +78,7 @@ impl EditorState {
         }
     }
 
-    pub fn run(mut self, event_loop: EventLoop<()>) {
+    pub fn run(self, event_loop: EventLoop<()>) {
         let task_pool = Arc::new(fyrox::core::task::TaskPool::new());
         let serialization_context = Arc::new(SerializationContext::new());
         let mut engine = Engine::new(EngineInitParams {
@@ -110,12 +110,10 @@ impl EditorState {
             .add(UserInterface::new(fyrox::core::algebra::Vector2::new(100.0, 100.0)));
 
         let mut scene_editor = self.scene_editor;
-        let mut engine = Some(engine);
+        let mut engine_opt = Some(engine);
         let mut scene = Some(Scene::new());
         let mut fyrox_root: Handle<Node> = Handle::default();
         let mut node_map: HashMap<scene_core::NodeId, Handle<Node>> = HashMap::new();
-
-        // Scene::new() creates a root node automatically; get its handle
         if let Some(s) = scene.as_mut() {
             fyrox_root = s.graph.root();
         }
@@ -126,11 +124,42 @@ impl EditorState {
         let mut graphics_initialized = false;
         let mut ui_handles: Option<EditorUiHandles> = None;
 
-        let ui = engine.as_mut().unwrap().user_interfaces.first_mut();
+        let ui = engine_opt.as_mut().unwrap().user_interfaces.first_mut();
         ui_handles = Some(build_editor_ui(ui));
 
+        // Wrap all mutable state in Arc<Mutex<>> for sharing with event loop closure
+        let scene_editor = Arc::new(Mutex::new(scene_editor));
+        let engine = Arc::new(Mutex::new(engine_opt));
+        let scene = Arc::new(Mutex::new(scene));
+        let fyrox_root = Arc::new(Mutex::new(fyx_root));
+        let node_map = Arc::new(Mutex::new(node_map));
+        let project_path = Arc::new(Mutex::new(project_path));
+        let dirty = Arc::new(Mutex::new(dirty));
+        let graphics_initialized = Arc::new(Mutex::new(graphics_initialized));
+        let ui_handles = Arc::new(Mutex::new(ui_handles));
+
+        let scene_editor_c = scene_editor.clone();
+        let engine_c = engine.clone();
+        let scene_c = scene.clone();
+        let fyrox_root_c = fyrox_root.clone();
+        let node_map_c = node_map.clone();
+        let project_path_c = project_path.clone();
+        let dirty_c = dirty.clone();
+        let graphics_initialized_c = graphics_initialized.clone();
+        let ui_handles_c = ui_handles.clone();
+
         let _ = event_loop.run(move |event, event_loop| {
-            let _ = handle_event(
+            let mut scene_editor = scene_editor_c.lock().unwrap();
+            let mut engine = engine_c.lock().unwrap();
+            let mut scene = scene_c.lock().unwrap();
+            let mut fyrox_root = fyrox_root_c.lock().unwrap();
+            let mut node_map = node_map_c.lock().unwrap();
+            let mut project_path = project_path_c.lock().unwrap();
+            let mut dirty = dirty_c.lock().unwrap();
+            let mut graphics_initialized = graphics_initialized_c.lock().unwrap();
+            let mut ui_handles = ui_handles_c.lock().unwrap();
+
+            handle_event(
                 event,
                 event_loop,
                 &mut engine,
@@ -144,17 +173,6 @@ impl EditorState {
                 ui_handles.as_mut().unwrap(),
             );
         });
-
-        self.scene_editor = scene_editor;
-        self.engine = engine;
-        self.scene = scene;
-        self.fyrox_root = fyrox_root;
-        self.node_map = node_map;
-        self.project_path = project_path;
-        self.ui_root = ui_handles.map(|h| h.root).unwrap_or_default();
-        self.ui_handles = ui_handles;
-        self.dirty = dirty;
-        self.graphics_initialized = graphics_initialized;
     }
 
     pub fn add_node(&mut self, name: &str, parent_id: scene_core::NodeId) -> bool {
