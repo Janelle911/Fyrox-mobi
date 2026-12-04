@@ -26,16 +26,28 @@ use crate::project::{load_scene, save_scene};
 use crate::ui::{build_editor_ui, handle_ui_message, EditorUiHandles};
 use fyrox::{
     asset::{io::FsResourceIo, manager::ResourceManager},
-    core::{algebra::Vector2, pool::Handle},
+    core::{
+        algebra::{UnitQuaternion, Vector3},
+        pool::Handle,
+    },
     engine::{
-        ApplicationLoopController, Engine, EngineInitParams, GraphicsContext,
-        GraphicsContextParams, SerializationContext,
+        ApplicationLoopController, Engine, EngineInitParams, GraphicsContext, GraphicsContextParams,
+        SerializationContext,
     },
     event::{Event, WindowEvent},
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    event_loop::{ActiveEventLoop, EventLoop, ControlFlow},
     graph::SceneGraph,
-    gui::{constructor::new_widget_constructor_container, UiNode, UserInterface},
-    scene::{node::Node, Scene},
+    gui::{
+        constructor::new_widget_constructor_container,
+        UiNode, UserInterface,
+    },
+    scene::{
+        camera::Camera,
+        graph::Base,
+        light::{Base as LightBase, DirectionalLight},
+        node::Node,
+        Scene,
+    },
     window::WindowAttributes,
 };
 use scene_core::{SceneEditor, ROOT_ID};
@@ -43,7 +55,6 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// Minimal scene editor state.
 pub struct EditorState {
     pub scene_editor: SceneEditor,
     pub engine: Option<Engine>,
@@ -55,6 +66,7 @@ pub struct EditorState {
     pub ui_handles: Option<EditorUiHandles>,
     pub dirty: bool,
     pub graphics_initialized: bool,
+    pub camera_handle: Handle<Node>,
 }
 
 impl EditorState {
@@ -70,10 +82,10 @@ impl EditorState {
             ui_handles: None,
             dirty: false,
             graphics_initialized: false,
+            camera_handle: Handle::default(),
         }
     }
 
-    /// Create the engine and scene, then run the Android event loop.
     pub fn run(mut self, event_loop: EventLoop<()>) {
         let task_pool = Arc::new(fyrox::core::task::TaskPool::new());
         let serialization_context = Arc::new(SerializationContext::new());
@@ -90,7 +102,10 @@ impl EditorState {
                 graphics_server_constructor: Default::default(),
                 named_objects: false,
             },
-            resource_manager: ResourceManager::new(Arc::new(FsResourceIo), task_pool.clone()),
+            resource_manager: ResourceManager::new(
+                Arc::new(FsResourceIo),
+                task_pool.clone(),
+            ),
             serialization_context,
             task_pool,
             widget_constructors: Arc::new(new_widget_constructor_container()),
@@ -100,7 +115,7 @@ impl EditorState {
 
         engine
             .user_interfaces
-            .add(UserInterface::new(Vector2::new(100.0, 100.0)));
+            .add(UserInterface::new(fyrox::core::algebra::Vector2::new(100.0, 100.0)));
 
         let mut scene_editor = self.scene_editor;
         let mut engine = Some(engine);
@@ -108,6 +123,23 @@ impl EditorState {
         let mut fyrox_root: Handle<Node> = Handle::default();
         let mut node_map: HashMap<scene_core::NodeId, Handle<Node>> = HashMap::new();
         node_map.insert(ROOT_ID, fyrox_root);
+
+        // Tạo camera node
+        let mut camera = Camera::new(Default::default());
+        camera.set_z_near(0.1);
+        camera.set_z_far(1000.0);
+        let mut camera_node = Node::new(Base::default());
+        camera_node.local_transform_mut().set_position(Vector3::new(0.0, 3.0, -5.0));
+        camera_node.local_transform_mut().set_rotation(UnitQuaternion::from_euler_angles(0.3, 0.0, 0.0));
+        let camera_handle = scene.as_mut().unwrap().graph.add_node(camera_node);
+
+        // Tạo ánh sáng
+        let mut light = DirectionalLight::new(Default::default());
+        light.set_intensity(1.0);
+        let mut light_node = Node::new(Base::default());
+        light_node.local_transform_mut().set_position(Vector3::new(5.0, 10.0, 5.0));
+        light_node.local_transform_mut().set_rotation(UnitQuaternion::from_euler_angles(-0.5, 0.5, 0.0));
+        let _light_handle = scene.as_mut().unwrap().graph.add_node(light_node);
 
         let mut project_path: Option<PathBuf> = None;
         let mut dirty = false;
@@ -117,7 +149,7 @@ impl EditorState {
         let ui = engine.as_mut().unwrap().user_interfaces.first_mut();
         ui_handles = Some(build_editor_ui(ui));
 
-        let _ = event_loop.run(|event, event_loop| {
+        let _ = event_loop.run(move |event, event_loop| {
             let _ = handle_event(
                 event,
                 event_loop,
@@ -132,6 +164,18 @@ impl EditorState {
                 ui_handles.as_mut().unwrap(),
             );
         });
+
+        self.scene_editor = scene_editor;
+        self.engine = engine;
+        self.scene = scene;
+        self.fyrox_root = fyrox_root;
+        self.node_map = node_map;
+        self.project_path = project_path;
+        self.ui_root = ui_handles.map(|h| h.root).unwrap_or_default();
+        self.ui_handles = ui_handles;
+        self.camera_handle = camera_handle;
+        self.dirty = dirty;
+        self.graphics_initialized = graphics_initialized;
     }
 
     pub fn add_node(&mut self, name: &str, parent_id: scene_core::NodeId) -> bool {
@@ -143,7 +187,7 @@ impl EditorState {
             return false;
         }
         if let Some(scene) = self.scene.as_mut() {
-            for subtree_id in scene_core_subtree_ids(self.scene_editor.scene(), id) {
+            for subtree_id in crate::scene_core_subtree_ids(self.scene_editor.scene(), id) {
                 if let Some(handle) = self.node_map.remove(&subtree_id) {
                     let _ = scene.graph.remove_node(handle);
                 }
@@ -193,12 +237,10 @@ impl EditorState {
         &self.scene_editor
     }
 
-    /// Save the currently open scene to `path`.
     pub fn save_scene(&mut self, path: &std::path::Path) -> Result<(), String> {
         save_scene(self, path)
     }
 
-    /// Load a scene from `path`, replacing the current one.
     pub fn load_scene(&mut self, path: &std::path::Path) -> Result<(), String> {
         load_scene(self, path)
     }
@@ -220,7 +262,7 @@ fn handle_event(
     match event {
         Event::Resumed => {
             if let Some(engine) = engine.as_mut() {
-                if !*graphics_initialized {
+                if ! *graphics_initialized {
                     let _ = engine.initialize_graphics_context(event_loop);
                     *graphics_initialized = true;
                 }
@@ -247,7 +289,6 @@ fn handle_event(
                 false
             }
             WindowEvent::Touch(_) => {
-                // Touch events are handled separately via handle_touch_event.
                 false
             }
             _ => false,
@@ -272,11 +313,7 @@ fn handle_event(
     }
 }
 
-/// Get subtree node IDs from scene-core (helper since subtree_ids is private).
-pub fn scene_core_subtree_ids(
-    scene: &scene_core::MiniScene,
-    root: scene_core::NodeId,
-) -> Vec<scene_core::NodeId> {
+pub fn scene_core_subtree_ids(scene: &scene_core::MiniScene, root: scene_core::NodeId) -> Vec<scene_core::NodeId> {
     let mut result = Vec::new();
     let mut stack = vec![root];
     while let Some(id) = stack.pop() {
