@@ -38,10 +38,24 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
 
-      - name: Install Android build dependencies
+      - name: Install Android platform 33 and build-tools
         run: |
-          sdkmanager --update
-          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          # Try sdkmanager first, fall back to manual download if it fails
+          if ! sdkmanager --install "platforms;android-33" "build-tools;33.0.2" "platform-tools"; then
+            echo "sdkmanager failed, downloading platform manually..."
+            mkdir -p $HOME/android-sdk/platforms
+            wget -q https://dl.google.com/android/repository/android-33_r03.zip -O /tmp/android-33.zip
+            unzip -q /tmp/android-33.zip -d $HOME/android-sdk/platforms/
+            mv $HOME/android-sdk/platforms/android-33_r03 $HOME/android-sdk/platforms/android-33
+            mkdir -p $HOME/android-sdk/build-tools
+            wget -q https://dl.google.com/android/repository/build-tools_r33.0.2-linux.zip -O /tmp/build-tools.zip
+            unzip -q /tmp/build-tools.zip -d $HOME/android-sdk/build-tools/
+          fi
+
+      - name: Verify Android SDK
+        run: |
+          ls $HOME/android-sdk/platforms/android-33/android.jar
+          ls $HOME/android-sdk/build-tools/33.0.2/aapt
 
       - name: Build Android APK (aarch64)
         run: |
