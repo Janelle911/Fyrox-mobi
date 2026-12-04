@@ -24,38 +24,18 @@ jobs:
       - name: Install cargo-apk
         run: cargo install cargo-apk
 
-      - name: Download Android SDK command-line tools
-        run: |
-          mkdir -p $HOME/android-sdk/cmdline-tools
-          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -q commandlinetools-linux-11076708_latest.zip -d $HOME/android-sdk/cmdline-tools
-          mv $HOME/android-sdk/cmdline-tools/cmdline-tools $HOME/android-sdk/cmdline-tools/latest
-          rm commandlinetools-linux-11076708_latest.zip
-          echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
-          echo "$HOME/android-sdk/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$HOME/android-sdk/platform-tools" >> $GITHUB_PATH
-
       - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses
+        run: yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
 
       - name: Install Android platform 33 and build-tools
         run: |
-          # Try sdkmanager first, fall back to manual download if it fails
-          if ! sdkmanager --install "platforms;android-33" "build-tools;33.0.2" "platform-tools"; then
-            echo "sdkmanager failed, downloading platform manually..."
-            mkdir -p $HOME/android-sdk/platforms
-            wget -q https://dl.google.com/android/repository/android-33_r03.zip -O /tmp/android-33.zip
-            unzip -q /tmp/android-33.zip -d $HOME/android-sdk/platforms/
-            mv $HOME/android-sdk/platforms/android-33_r03 $HOME/android-sdk/platforms/android-33
-            mkdir -p $HOME/android-sdk/build-tools
-            wget -q https://dl.google.com/android/repository/build-tools_r33.0.2-linux.zip -O /tmp/build-tools.zip
-            unzip -q /tmp/build-tools.zip -d $HOME/android-sdk/build-tools/
-          fi
+          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --update
+          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
 
       - name: Verify Android SDK
         run: |
-          ls $HOME/android-sdk/platforms/android-33/android.jar
-          ls $HOME/android-sdk/build-tools/33.0.2/aapt
+          ls $ANDROID_SDK_ROOT/platforms/android-33/android.jar
+          ls $ANDROID_SDK_ROOT/build-tools/33.0.2/aapt
 
       - name: Build Android APK (aarch64)
         run: |
