@@ -18,15 +18,20 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-//! Editor state: bridges [`scene_core::SceneEditor`] with Fyrox's rendering
-//! scene, handles commands, undo/redo, and project I/O.
+//! Minimal 2D scene editor for Android.
+//! - Camera 2D (orthographic)
+//! - Add/Remove sprite nodes
+//! - Touch to move selected node
 
 use crate::input::handle_touch_event;
 use crate::project::{load_scene, save_scene};
 use crate::ui::{build_editor_ui, handle_ui_message, EditorUiHandles};
 use fyrox::{
     asset::{io::FsResourceIo, manager::ResourceManager},
-    core::pool::Handle,
+    core::{
+        algebra::{UnitQuaternion, Vector3},
+        pool::Handle,
+    },
     engine::{
         ApplicationLoopController, Engine, EngineInitParams, GraphicsContext, GraphicsContextParams,
         SerializationContext,
@@ -39,9 +44,14 @@ use fyrox::{
         UiNode, UserInterface,
     },
     scene::{
+        base::BaseBuilder,
+        camera::Camera,
+        dim2::sprite::Sprite,
+        light::directional::DirectionalLight,
         node::Node,
         Scene,
     },
+    graph::Base,
     window::WindowAttributes,
 };
 use scene_core::{SceneEditor, ROOT_ID};
@@ -60,6 +70,8 @@ pub struct EditorState {
     pub ui_handles: Option<EditorUiHandles>,
     pub dirty: bool,
     pub graphics_initialized: bool,
+    pub camera_handle: Handle<Node>,
+    pub selected_node: Option<Handle<Node>>,
 }
 
 impl EditorState {
@@ -75,10 +87,12 @@ impl EditorState {
             ui_handles: None,
             dirty: false,
             graphics_initialized: false,
+            camera_handle: Handle::default(),
+            selected_node: None,
         }
     }
 
-    pub fn run(self, event_loop: EventLoop<()>) {
+    pub fn run(mut self, event_loop: EventLoop<()>) {
         let task_pool = Arc::new(fyrox::core::task::TaskPool::new());
         let serialization_context = Arc::new(SerializationContext::new());
         let mut engine = Engine::new(EngineInitParams {
@@ -119,6 +133,31 @@ impl EditorState {
         }
         node_map.insert(ROOT_ID, fyrox_root);
 
+        // Tạo camera 2D
+        let mut camera = Camera::new(BaseBuilder::new());
+        camera.set_z_near(0.1);
+        camera.set_z_far(1000.0);
+        let mut camera_node = Node::new(camera);
+        camera_node.local_transform_mut().set_position(Vector3::new(0.0, 0.0, -5.0));
+        camera_node.local_transform_mut().set_rotation(UnitQuaternion::identity());
+        let camera_handle = scene.as_mut().unwrap().graph.add_node(camera_node);
+
+        // Tạo ánh sáng
+        let mut light = DirectionalLight::new(Default::default());
+        light.set_intensity(1.0);
+        let mut light_node = Node::new(light);
+        light_node.local_transform_mut().set_position(Vector3::new(5.0, 10.0, 5.0));
+        light_node.local_transform_mut().set_rotation(UnitQuaternion::from_euler_angles(-0.5, 0.5, 0.0));
+        let _light_handle = scene.as_mut().unwrap().graph.add_node(light_node);
+
+        // Tạo sprite mẫu đầu tiên
+        let mut sprite = Sprite::new(BaseBuilder::new());
+        let mut sprite_node = Node::new(sprite);
+        sprite_node.local_transform_mut().set_position(Vector3::new(0.0, 0.0, 0.0));
+        let sample_handle = scene.as_mut().unwrap().graph.add_node(sprite_node);
+        scene.as_mut().unwrap().graph.link_nodes(sample_handle, fyrox_root);
+        node_map.insert(1, sample_handle);
+
         let mut project_path: Option<PathBuf> = None;
         let mut dirty = false;
         let mut graphics_initialized = false;
@@ -127,16 +166,17 @@ impl EditorState {
         let ui = engine_opt.as_mut().unwrap().user_interfaces.first_mut();
         ui_handles = Some(build_editor_ui(ui));
 
-        // Wrap all mutable state in Arc<Mutex<>> for sharing with event loop closure
+        // Wrap state in Arc<Mutex<>> for sharing with event loop closure
         let scene_editor = Arc::new(Mutex::new(scene_editor));
         let engine = Arc::new(Mutex::new(engine_opt));
         let scene = Arc::new(Mutex::new(scene));
-        let fyrox_root = Arc::new(Mutex::new(fyrox_root));
+        let fyrox_root = Arc::new(Mutex::new(fyx_root));
         let node_map = Arc::new(Mutex::new(node_map));
         let project_path = Arc::new(Mutex::new(project_path));
         let dirty = Arc::new(Mutex::new(dirty));
         let graphics_initialized = Arc::new(Mutex::new(graphics_initialized));
         let ui_handles = Arc::new(Mutex::new(ui_handles));
+        let selected_node = Arc::new(Mutex::new(None::<Handle<Node>>));
 
         let scene_editor_c = scene_editor.clone();
         let engine_c = engine.clone();
@@ -147,6 +187,7 @@ impl EditorState {
         let dirty_c = dirty.clone();
         let graphics_initialized_c = graphics_initialized.clone();
         let ui_handles_c = ui_handles.clone();
+        let selected_node_c = selected_node.clone();
 
         let _ = event_loop.run(move |event, event_loop| {
             let mut scene_editor = scene_editor_c.lock().unwrap();
@@ -158,6 +199,7 @@ impl EditorState {
             let mut dirty = dirty_c.lock().unwrap();
             let mut graphics_initialized = graphics_initialized_c.lock().unwrap();
             let mut ui_handles = ui_handles_c.lock().unwrap();
+            let mut selected_node = selected_node_c.lock().unwrap();
 
             handle_event(
                 event,
@@ -171,12 +213,37 @@ impl EditorState {
                 &mut dirty,
                 &mut graphics_initialized,
                 ui_handles.as_mut().unwrap(),
+                &mut selected_node,
             );
         });
     }
 
     pub fn add_node(&mut self, name: &str, parent_id: scene_core::NodeId) -> bool {
-        self.scene_editor.add_node(name, parent_id).is_some()
+        if !self.scene_editor.add_node(name, parent_id).is_some() {
+            return false;
+        }
+        let node_id = self
+            .scene_editor
+            .scene()
+            .nodes()
+            .last()
+            .map(|n| n.id)
+            .unwrap_or(0);
+        if let Some(scene) = self.scene.as_mut() {
+            let fyrox_parent = self
+                .node_map
+                .get(&parent_id)
+                .copied()
+                .unwrap_or(self.fyx_root);
+            let mut sprite = Sprite::new(BaseBuilder::new());
+            let mut sprite_node = Node::new(sprite);
+            sprite_node.local_transform_mut().set_position(Vector3::new(0.0, 0.0, 0.0));
+            let fyrox_handle = scene.graph.add_node(sprite_node);
+            scene.graph.link_nodes(fyx_handle, fyrox_parent);
+            self.node_map.insert(node_id, fyrox_handle);
+        }
+        self.dirty = true;
+        true
     }
 
     pub fn remove_node(&mut self, id: scene_core::NodeId) -> bool {
@@ -255,6 +322,7 @@ fn handle_event(
     dirty: &mut bool,
     graphics_initialized: &mut bool,
     ui_handles: &mut EditorUiHandles,
+    selected_node: &mut Option<Handle<Node>>,
 ) -> bool {
     match event {
         Event::Resumed => {
