@@ -32,6 +32,7 @@ Thumbs.db
 # Android
 local.properties
 *.iml
+*.jks
 .gradle/
 build/
 
