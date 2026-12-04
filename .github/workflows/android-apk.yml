@@ -78,7 +78,7 @@ jobs:
           echo "Build profile: $PROFILE"
 
       - name: Configure release keystore (release builds only)
-        if: env.BUILD_PROFILE == 'release'
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.profile == 'release'
         run: |
           echo "${{ secrets.RELEASE_KEYSTORE }}" | base64 -d > /tmp/fyroxed-android-release.keystore
           echo "KEYSTORE_PATH=/tmp/fyroxed-android-release.keystore" >> $GITHUB_ENV
@@ -90,7 +90,7 @@ jobs:
           export CARGO_APK_RELEASE_KEYSTORE="${KEYSTORE_PATH:-}"
           export CARGO_APK_RELEASE_KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-}"
 
-          if [ "$BUILD_PROFILE" = "release" ]; then
+          if [ "${BUILD_PROFILE}" = "release" ]; then
             cargo-apk apk build \
               --package fyroxed-android \
               --target aarch64-linux-android \
