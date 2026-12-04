@@ -42,12 +42,13 @@ use fyrox::{
         UiNode, UserInterface,
     },
     scene::{
+        base::BaseBuilder,
         camera::Camera,
-        graph::Base,
-        light::{Base as LightBase, DirectionalLight},
+        light::directional::DirectionalLight,
         node::Node,
         Scene,
     },
+    graph::Base,
     window::WindowAttributes,
 };
 use scene_core::{SceneEditor, ROOT_ID};
@@ -125,10 +126,10 @@ impl EditorState {
         node_map.insert(ROOT_ID, fyrox_root);
 
         // Tạo camera node
-        let mut camera = Camera::new(Default::default());
+        let mut camera = Camera::new(BaseBuilder::new());
         camera.set_z_near(0.1);
         camera.set_z_far(1000.0);
-        let mut camera_node = Node::new(Base::default());
+        let mut camera_node = Node::new(camera);
         camera_node.local_transform_mut().set_position(Vector3::new(0.0, 3.0, -5.0));
         camera_node.local_transform_mut().set_rotation(UnitQuaternion::from_euler_angles(0.3, 0.0, 0.0));
         let camera_handle = scene.as_mut().unwrap().graph.add_node(camera_node);
@@ -136,7 +137,7 @@ impl EditorState {
         // Tạo ánh sáng
         let mut light = DirectionalLight::new(Default::default());
         light.set_intensity(1.0);
-        let mut light_node = Node::new(Base::default());
+        let mut light_node = Node::new(light);
         light_node.local_transform_mut().set_position(Vector3::new(5.0, 10.0, 5.0));
         light_node.local_transform_mut().set_rotation(UnitQuaternion::from_euler_angles(-0.5, 0.5, 0.0));
         let _light_handle = scene.as_mut().unwrap().graph.add_node(light_node);

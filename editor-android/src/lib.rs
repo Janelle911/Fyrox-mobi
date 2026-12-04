@@ -27,6 +27,8 @@ mod input;
 mod project;
 mod ui;
 
+pub use editor::scene_core_subtree_ids;
+
 use crate::editor::EditorState;
 use fyrox::core::io;
 use fyrox::platform::android::EventLoopBuilderExtAndroid;
